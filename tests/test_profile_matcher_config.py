@@ -92,11 +92,16 @@ def test_matcher_sends_requirements_first_all_skills_and_long_description(monkey
 
 def test_must_have_missing_caps_score_and_fields_parsed(monkeypatch):
     _fake_llm(monkeypatch, {"score": 85, "required_min_years": "2", "work_location": "Bengaluru",
-                            "work_model": "Hybrid", "must_have_missing": ["Go"], "gaps": ["Go"]})
+                            "work_model": "Hybrid", "must_have_missing": ["Go", "Rust"], "gaps": ["Go"]})
     out = jm.score_job("Dev", "Acme", "Bengaluru", "x" * 200, PROFILE)
     assert out["score"] == jm.MUST_HAVE_CAP == 59
     assert out["required_min_years"] == 2.0 and out["work_model"] == "hybrid"
-    assert out["must_have_missing"] == ["Go"] and out["work_location"] == "Bengaluru"
+    assert out["must_have_missing"] == ["Go", "Rust"] and out["work_location"] == "Bengaluru"
+
+
+def test_single_missing_must_have_not_capped(monkeypatch):
+    _fake_llm(monkeypatch, {"score": 85, "must_have_missing": ["Python"]})
+    assert jm.score_job("Dev", "Acme", "Bengaluru", "x" * 200, PROFILE)["score"] == 85
 
 
 def test_no_missing_must_have_keeps_score_and_null_years(monkeypatch):

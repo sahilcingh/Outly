@@ -85,7 +85,7 @@ def _search_and_queue(profile: dict, limit: int) -> None:
     from tools.telegram_bot import send_message
     from config import (
         get_scheduler_user_id, is_seniority_strict, resolve_min_score,
-        get_job_locations, get_job_hours_old, get_job_hours_fresh, get_extra_job_keywords,
+        get_job_locations, get_job_hours_old, get_extra_job_keywords,
         get_blocked_companies, get_block_internships, get_preferred_locations,
         allow_remote_india, get_avoid_skills, get_avoid_domains,
     )
@@ -127,8 +127,7 @@ def _search_and_queue(profile: dict, limit: int) -> None:
     remote_india_ok = allow_remote_india()
     avoid_terms = get_avoid_skills() + get_avoid_domains()
 
-    fresh_hours = get_job_hours_fresh()    # tight window, tried first (~couple hrs)
-    max_hours = get_job_hours_old()        # widen to this if fresh is empty (cap)
+    max_hours = get_job_hours_old()
     base_query = search_query_for_level(target_roles[0], level)
 
     # (query, location) pairs to scrape, in priority order. A second target role
@@ -155,15 +154,15 @@ def _search_and_queue(profile: dict, limit: int) -> None:
         by_url: dict = {}
         for q, loc in pairs:
             try:
-                batch = search_jobs(query=q, location=loc, results_per_site=12,
-                                    hours_old=hours, max_results=40,
+                batch = search_jobs(query=q, location=loc, results_per_site=25,
+                                    hours_old=hours, max_results=60,
                                     remote_only=remote_only_pref)
             except Exception as e:
                 log.warning("search failed for %r @ %s: %s", q, loc, e)
                 continue
             for l in batch:
                 by_url.setdefault(l.job_url, l)
-            if len(by_url) >= 60:
+            if len(by_url) >= 150:
                 break
         batch = list(by_url.values())
         log.info("Fetched %d unique listings (last %dh)", len(batch), hours)
@@ -195,14 +194,12 @@ def _search_and_queue(profile: dict, limit: int) -> None:
         # Role no longer on the employer's own ATS board (network, so last)
         return stage("ghost", batch, filter_ghost_jobs(batch)[0])
 
-    # ── Two-tier recency: try the last few hours, widen to 24h only if empty ──
+    # Always the full window: a "last 3h first" tier never saw jobs posted in the
+    # ~19h overnight gap between the 2:30 PM and 9:30 AM runs. already-saved and
+    # duplicate filters stop repeats.
     try:
-        new_listings = _fetch(fresh_hours)
-        used_hours = fresh_hours
-        if not new_listings and max_hours > fresh_hours:
-            log.info("Nothing in last %dh — widening to %dh", fresh_hours, max_hours)
-            new_listings = _fetch(max_hours)
-            used_hours = max_hours
+        new_listings = _fetch(max_hours)
+        used_hours = max_hours
     except Exception as e:
         log.error("Job search failed: %s", e)
         send_message(f"⚠️ Job search failed: {e}")

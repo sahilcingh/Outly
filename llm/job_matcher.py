@@ -49,9 +49,9 @@ Staff, Lead, Principal, Architect, Manager/Director titles, or the description
 demands significantly more years of experience than the candidate has — CAP the
 score at 30, no matter how well the skills overlap. An over-level role is a poor fit.
 {entry_rigor}
-MUST-HAVE RULE (critical): if ANY must-have / required (NOT nice-to-have, preferred or bonus)
-skill is missing from the candidate's skills, CAP the score at {must_have_cap}. List those skills in
-"must_have_missing". Only judge against the candidate's skills listed above.
+MUST-HAVE RULE (critical): list every must-have / required (NOT nice-to-have, preferred or bonus)
+skill missing from the candidate's skills in "must_have_missing". If TWO OR MORE are missing, CAP
+the score at {must_have_cap}. A single missing must-have is learnable: score it normally. Only judge against the candidate's skills listed above.
 
 COMPANY CHECK: set "reputable" to true ONLY if the employer is a well-known,
 established company — an MNC, a listed company, a recognized product/tech
@@ -128,7 +128,7 @@ def score_job(
         result = _json.loads(raw) if isinstance(raw, str) else raw
         score = max(0, min(100, int(result.get("score", 0))))
         missing = [str(x) for x in (result.get("must_have_missing") or [])][:6]
-        if missing:
+        if len(missing) >= 2:  # one missing must-have is learnable
             score = min(score, MUST_HAVE_CAP)
         try:
             min_years = float(result["required_min_years"])
@@ -154,7 +154,7 @@ def score_job(
 def score_jobs_parallel(
     jobs: list[dict],
     candidate_profile: dict,
-    max_workers: int = 4,
+    max_workers: int = 1,  # Groq free tier is 8000 tokens/min: parallel calls starved each other into 429s
     max_to_score: int = 30,
 ) -> list[dict]:
     """

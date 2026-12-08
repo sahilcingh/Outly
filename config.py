@@ -253,7 +253,10 @@ def _env_list(name: str, default: list[str]) -> list[str]:
 
 def get_preferred_locations() -> list[str]:
     """Cities a job must be in (semicolon-separated PREFERRED_LOCATIONS env)."""
-    return _env_list("PREFERRED_LOCATIONS", ["bengaluru", "bangalore"])
+    return _env_list("PREFERRED_LOCATIONS", [
+        "bengaluru", "bangalore", "hyderabad", "pune", "chennai",
+        "gurugram", "gurgaon", "noida", "delhi", "mumbai",
+    ])
 
 
 def allow_remote_india() -> bool:
